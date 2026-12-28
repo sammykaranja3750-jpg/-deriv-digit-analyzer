@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>Deriv Digit Analyzer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#142035;--panel2:#0d192b;--line:#293a52;--muted:#9aabc2;--text:#eef4ff;--green:#27c486;--red:#ff6878;--gold:#ffd071;--blue:#73adff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Arial,sans-serif}main{max-width:980px;margin:auto;padding:15px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:5px 0 14px}h1{font-size:21px;margin:0}.sub,.muted,small{color:var(--muted)}.sub{font-size:12px;margin-top:4px}
+.pill{font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:30px;color:var(--gold)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{display:block;font-size:12px;color:var(--muted)}select,button{display:block;width:100%;margin-top:6px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px}button{background:#245aa5;border:0;font-weight:700}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{background:var(--panel2);border:1px solid var(--line);padding:11px;border-radius:10px}.metric b{display:block;font-size:19px;margin-top:4px}.big{font-size:28px;font-weight:800}.green{color:var(--green)}.red{color:var(--red)}.gold{color:var(--gold)}
+#digits{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:12px}.digit{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 4px;text-align:center}.digit strong{font-size:21px;display:block}.bar{height:5px;background:#26374f;border-radius:5px;margin:7px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 7px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}.scroll{overflow:auto}
+.notice{font-size:12px;line-height:1.55;color:var(--muted)}.section-title{font-weight:750}.tag{font-size:11px;color:var(--muted)}.hidden{display:none}
+@media(min-width:650px){.controls{grid-template-columns:2fr 1fr 1fr}.grid{grid-template-columns:repeat(4,1fr)}#digits{grid-template-columns:repeat(10,1fr)}}
+</style></head>
+<body><main>
+<header><div><h1>DERIV DIGIT ANALYZER</h1><div class="sub">All Volatility Indices · 500 recent ticks per market · analysis only</div></div><span id="status" class="pill">Connecting to Deriv…</span></header>
+<section class="panel"><div class="controls">
+<label>Market<select id="market"><option value="ALL">All Volatility Indices overview</option></select></label>
+<label>History window<select id="window"><option value="100">Last 100 ticks</option><option value="250">Last 250 ticks</option><option value="500" selected>Last 500 ticks</option></select></label>
+<label>Reconnect<button id="reconnect">Reconnect / refresh</button></label>
+</div></section>
+<section class="panel"><div class="row"><span class="section-title">Selected market</span><span class="tag" id="selectedName">All markets</span></div>
+<div class="grid" style="margin-top:11px">
+<div class="metric"><small>Latest quote</small><b id="quote">—</b></div>
+<div class="metric"><small>Last digit</small><b id="lastdigit">—</b></div>
+<div class="metric"><small>Ticks analysed</small><b id="tickcount">0</b></div>
+<div class="metric"><small>Most frequent digit</small><b id="hotdigit">—</b></div>
+</div></section>
+<section class="panel"><div class="row"><span class="section-title">Digit frequency (0–9)</span><span class="tag">Selected market</span></div><div id="digits"><div class="muted">Waiting for ticks…</div></div></section>
+<section class="panel"><div class="section-title">Digit contract statistics</div><div class="grid" style="margin-top:11px">
+<div class="metric"><small>Matches digit</small><b id="matches">—</b><small>Historical frequency for each digit</small></div>
+<div class="metric"><small>Differs from digit</small><b id="differs">—</b><small>Complement of Matches frequency</small></div>
+<div class="metric"><small>Even / Odd</small><b id="evenodd">—</b><small>Observed frequency</small></div>
+<div class="metric"><small>Over / Under</small><b id="overunder">—</b><small>Choose a barrier below</small></div>
+</div>
+<div class="controls" style="margin-top:12px">
+<label>Digit for Matches / Differs<select id="matchDigit"></select></label>
+<label>Over / Under barrier<select id="barrier"></select></label>
+</div>
+<div class="grid" style="margin-top:10px">
+<div class="metric"><small>Matches selected digit</small><b id="matchPct">—</b></div>
+<div class="metric"><small>Differs selected digit</small><b id="differPct">—</b></div>
+<div class="metric"><small>Over barrier</small><b id="overPct">—</b></div>
+<div class="metric"><small>Under barrier</small><b id="underPct">—</b></div>
+</div></section>
+<section class="panel"><div class="row"><span class="section-title">Volatility market monitor</span><span class="tag" id="marketCount">Finding markets…</span></div>
+<div class="scroll"><table><thead><tr><th>Market</th><th>Latest digit</th><th>Most frequent</th><th>Even</th><th>Odd</th><th>Ticks</th><th>Status</th></tr></thead><tbody id="markets"><tr><td colspan="7" class="muted">Loading available symbols…</td></tr></tbody></table></div></section>
+<section class="panel"><div class="section-title">How to interpret</div><p class="notice">The percentages describe only the selected historical sample. They are not predictions, signal probabilities, or evidence that a digit is due. Each digit outcome can remain random; a digit appearing less often recently does not make it more likely on the next tick. Compare contract payout and break-even probability on Deriv before considering any trade. Use a demo account.</p>
+<p class="notice">This dashboard uses Deriv's public market-data WebSocket. It does not request your password, API token, or account access and cannot place trades.</p></section>
+</main>
+<script>
+const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
+const $=id=>document.getElementById(id);
+let ws=null, markets=[], data={}, selected='ALL', req=1, reconnecting=false, liveSubs=new Set();
+for(let n=0;n<=9;n++){$('matchDigit').add(new Option(String(n),String(n)));$('barrier').add(new Option(String(n),String(n)));}
+$('matchDigit').value='5';$('barrier').value='4';
+function send(obj){if(ws&&ws.readyState===1)ws.send(JSON.stringify({...obj,req_id:req++}))}
+function setStatus(t,ok=false){$('status').textContent=t;$('status').style.color=ok?'#27c486':'#ffd071'}
+function reset(){markets=[];data={};liveSubs.clear();$('markets').innerHTML='<tr><td colspan="7">Discovering symbols…</td></tr>'; $('market').innerHTML='<option value="ALL">All Volatility Indices overview</option>';render()}
+function connect(){if(ws){try{ws.close()}catch(e){}}reset();setStatus('Connecting…');ws=new WebSocket(WS_URL);
+ws.onopen=()=>{setStatus('Connected · discovering markets',true);send({active_symbols:'brief'});};
+ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
+if(m.error){setStatus('API: '+m.error.message);return}
+if(m.msg_type==='active_symbols'){const list=(m.active_symbols||[]).filter(x=>/volatility/i.test((x.display_name||'')+' '+(x.submarket_display_name||'')) && x.is_trading_suspended!==1);
+markets=list.map(x=>({symbol:x.symbol,name:x.display_name||x.symbol}));markets.sort((a,b)=>a.name.localeCompare(b.name));if(!markets.length){setStatus('No Volatility symbols returned');$('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned. Try reconnecting.</td></tr>';return;}
+for(const x of markets){data[x.symbol]={name:x.name,ticks:[],quote:null,pip:precisionFromPip(x.pip),status:'Loading'};$('market').add(new Option(x.name,x.symbol));}
+$('marketCount').textContent=markets.length+' markets found';setStatus('Loading 500 ticks per market',true);
+markets.forEach(x=>send({ticks_history:x.symbol,count:500,end:'latest',style:'ticks'}));
+}
+if(m.msg_type==='history'&&m.history){const sym=m.echo_req?.ticks_history;if(!sym)return;const d=data[sym];if(!d)return;const prices=m.history.prices||[],times=m.history.times||[];d.ticks=prices.map((p,i)=>({price:String(p),epoch:times[i]})).slice(-500);if(d.ticks.length){d.quote=d.ticks.at(-1).price;d.lastDigit=extractDigit(d.quote,d.pip);}d.status='Live';render();if(!liveSubs.has(sym)){liveSubs.add(sym);send({ticks:sym,subscribe:1});}}
+if(m.msg_type==='tick'&&m.tick){const t=m.tick,sym=t.symbol;if(!sym||!data[sym])return;const d=data[sym];d.pip=Number.isInteger(t.pip_size)?t.pip_size:d.pip;d.quote=Number(t.quote).toFixed(d.pip);d.ticks.push({price:d.quote,epoch:t.epoch});d.ticks=d.ticks.slice(-500);d.lastDigit=extractDigit(d.quote,d.pip);d.status='Live';render();}
+};
+ws.onerror=()=>setStatus('Connection error');ws.onclose=()=>{if(!reconnecting)setStatus('Disconnected · tap reconnect');};
+}
+function precisionFromPip(pip){if(pip===undefined||pip===null)return 2;const n=String(pip);return n.includes('.')?Math.min(10,n.split('.')[1].length):2;}
+function extractDigit(price,pip){const s=Number(price).toFixed(Number.isInteger(pip)?pip:2);const digits=s.replace(/\D/g,'');return Number(digits.slice(-1));}
+function stats(d){const ticks=(d?.ticks||[]).slice(-Number($('window').value));const counts=Array(10).fill(0);let even=0,odd=0;for(const t of ticks){const dig=extractDigit(t.price,d.pip);counts[dig]++;dig%2===0?even++:odd++;}const n=ticks.length;return {ticks,counts,n,even,odd,last:n?extractDigit(ticks.at(-1).price,d.pip):null,hot:n?counts.indexOf(Math.max(...counts)):null,pct:x=>n?100*x/n:0};}
+function render(){const d=data[selected],s=stats(d);$('selectedName').textContent=selected==='ALL'?'All markets':(d?.name||selected);$('quote').textContent=d?.quote??'—';$('lastdigit').textContent=s.last??'—';$('tickcount').textContent=s.n;$('hotdigit').textContent=s.hot??'—';
+$('digits').innerHTML=s.n? s.counts.map((v,i)=>`<div class="digit"><strong>${i}</strong><span>${s.pct(v).toFixed(1)}%</span><div class="bar"><i style="width:${s.pct(v)}%"></i></div><small>${v} ticks</small></div>`).join(''):'<div class="muted">Waiting for historical data…</div>';
+const md=Number($('matchDigit').value),bar=Number($('barrier').value);$('matches').textContent=s.n?s.counts[md]+' / '+s.n:'—';$('differs').textContent=s.n?(s.n-s.counts[md])+' / '+s.n:'—';$('evenodd').textContent=s.n?`${s.pct(s.even).toFixed(1)}% / ${s.pct(s.odd).toFixed(1)}%`:'—';$('overunder').textContent=s.n?`Barrier ${bar}`:'—';
+$('matchPct').textContent=s.n?s.pct(s.counts[md]).toFixed(2)+'%':'—';$('differPct').textContent=s.n?s.pct(s.n-s.counts[md]).toFixed(2)+'%':'—';const over=s.counts.slice(bar+1).reduce((a,b)=>a+b,0),under=s.counts.slice(0,bar).reduce((a,b)=>a+b,0);$('overPct').textContent=s.n?s.pct(over).toFixed(2)+'%':'—';$('underPct').textContent=s.n?s.pct(under).toFixed(2)+'%':'—';
+$('markets').innerHTML=markets.map(x=>{const z=stats(data[x.symbol]);return `<tr><td>${esc(x.name)}</td><td>${z.last??'—'}</td><td>${z.hot??'—'}</td><td>${z.n?z.pct(z.even).toFixed(1)+'%':'—'}</td><td>${z.n?z.pct(z.odd).toFixed(1)+'%':'—'}</td><td>${z.n}</td><td class="${data[x.symbol]?.status==='Live'?'green':'gold'}">${data[x.symbol]?.status||'Waiting'}</td></tr>`}).join('')||'<tr><td colspan="7">Waiting for symbols…</td></tr>';
+const ready=markets.filter(x=>data[x.symbol]?.ticks?.length).length;if(markets.length&&ready===markets.length)setStatus('Live · '+ready+' markets',true);else if(ready)setStatus('Live · '+ready+'/'+markets.length+' markets',true);
+}
+function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('market').onchange=()=>{selected=$('market').value;render()};$('window').onchange=render;$('matchDigit').onchange=render;$('barrier').onchange=render;$('reconnect').onclick=connect;
+connect();
+</script></body></html>

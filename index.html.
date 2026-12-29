@@ -87,12 +87,13 @@ function connect(){
   ws.onmessage=ev=>{
     let m;
     try{
-      if(m.msg_type==='active_symbols'||m.error)alert(JSON.stringify(m).slice(0,1500));
-    }catch(e){
-      return;
-    }
-console.log('DERIV RESPONSE:',m);
-    if(m.error){
+  m=JSON.parse(ev.data);
+}catch(e){
+  return;
+}
+if(m.msg_type==='active_symbols'||m.error){
+  alert(JSON.stringify(m).slice(0,1500));
+}
       setStatus('API: '+m.error.message);
       return;
     }

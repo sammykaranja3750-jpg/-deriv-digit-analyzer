@@ -96,7 +96,7 @@ console.log('DERIV RESPONSE:',m);
       setStatus('API: '+m.error.message);
       return;
     }
-
+if(m.msg_type) setStatus('Received: '+m.msg_type,true);
     if(m.msg_type==='active_symbols'){
       const all=m.active_symbols||[];
 

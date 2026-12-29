@@ -70,6 +70,44 @@ markets=list.map(x=>({symbol:x.symbol,name:x.display_name||x.symbol}));markets.s
 for(const x of markets){data[x.symbol]={name:x.name,ticks:[],quote:null,pip:precisionFromPip(x.pip),status:'Loading'};$('market').add(new Option(x.name,x.symbol));}
 $('marketCount').textContent=markets.length+' markets found';setStatus('Loading 500 ticks per market',true);
 markets.forEach(x=>send({ticks_history:x.symbol,count:500,end:'latest',style:'ticks'}));
+}if(m.msg_type==='active_symbols'){const list=(m.active_symbols||[]).filter(x=>/volatility/i.test((x.display_name||'')+' '+(x.submarket_display_name||'')) && x.is_trading_suspended!==1);
+markets=list.map(x=>({symbol:x.symbol,name:x.display_name||x.symbol}));markets.sort((a,b)=>a.name.localeCompare(b.name));if(!markets.length){setStatus('No Volatility symbols returned');$('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned. Try reconnecting.</td></tr>';return;}
+for(const x of markets){data[x.symbol]={name:x.name,ticks:[],quote:null,pip:precisionFromPip(x.pip),status:'Loading'};$('market').add(new Option(x.name,x.symbol));}
+$('marketCount').textContent=markets.length+' markets found';setStatus('Loading 500 ticks per market',true);
+markets.forEach(x=>send({ticks_history:x.symbol,count:500,end:'latest',style:'ticks'}));
+}if(m.msg_type==='active_symbols'){
+  const list=(m.active_symbols||[]).filter(x=>
+    /volatility/i.test(
+      (x.underlying_symbol_name||'')+' '+
+      (x.submarket||'')+' '+
+      (x.subgroup||'')
+    ) && x.is_trading_suspended!==1
+  );
+
+  markets=list.map(x=>({
+    symbol:x.underlying_symbol,
+    name:x.underlying_symbol_name||x.underlying_symbol,
+    pip:x.pip_size
+  })).filter(x=>x.symbol);
+
+  markets.sort((a,b)=>a.name.localeCompare(b.name));
+
+  if(!markets.length){
+    setStatus('No Volatility symbols returned');
+    $('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned.</td></tr>';
+    return;
+  }
+
+  for(const x of markets){
+    data[x.symbol]={
+      name:x.name,
+      ticks:[],
+      quote:null,
+      pip:precisionFromPip(x.pip),
+      status:'Loading'
+    };
+    $('market').add(new Option(x.name,x.symbol));
+  }
 }
 if(m.msg_type==='history'&&m.history){const sym=m.echo_req?.ticks_history;if(!sym)return;const d=data[sym];if(!d)return;const prices=m.history.prices||[],times=m.history.times||[];d.ticks=prices.map((p,i)=>({price:String(p),epoch:times[i]})).slice(-500);if(d.ticks.length){d.quote=d.ticks.at(-1).price;d.lastDigit=extractDigit(d.quote,d.pip);}d.status='Live';render();if(!liveSubs.has(sym)){liveSubs.add(sym);send({ticks:sym,subscribe:1});}}
 if(m.msg_type==='tick'&&m.tick){const t=m.tick,sym=t.symbol;if(!sym||!data[sym])return;const d=data[sym];d.pip=Number.isInteger(t.pip_size)?t.pip_size:d.pip;d.quote=Number(t.quote).toFixed(d.pip);d.ticks.push({price:d.quote,epoch:t.epoch});d.ticks=d.ticks.slice(-500);d.lastDigit=extractDigit(d.quote,d.pip);d.status='Live';render();}

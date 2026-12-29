@@ -66,13 +66,7 @@ ws.onopen=()=>{setStatus('Connected · discovering markets',true);send({active_s
 ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
 if(m.error){setStatus('API: '+m.error.message);return}console.log('DERIV RESPONSE:',m);
 if(m.msg_type==='active_symbols'){setStatus('Active symbols received: '+(m.active_symbols||[]).length);
-  const list=(m.active_symbols||[]).filter(x=>
-    /volatility/i.test(
-      (x.underlying_symbol_name||'')+' '+
-      (x.submarket||'')+' '+
-      (x.subgroup||'')
-    ) && x.is_trading_suspended!==1
-  );
+ const list=(m.active_symbols||[]); 
 
   markets=list.map(x=>({
     symbol:x.underlying_symbol,

@@ -88,6 +88,7 @@ function connect(){
     let m;
     try{
   m=JSON.parse(ev.data);
+  setStatus('MESSAGE RECEIVED: '+ev.data.slice(0,300),true);
   console.log('DERIV RESPONSE:',m);
 }catch(e){
   return;

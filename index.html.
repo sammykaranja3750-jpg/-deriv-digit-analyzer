@@ -64,6 +64,8 @@ function reset(){markets=[];data={};liveSubs.clear();$('markets').innerHTML='<tr
 function connect(){if(ws){try{ws.close()}catch(e){}}reset();setStatus('Connecting…');ws=new WebSocket(WS_URL);
 ws.onopen=()=>{setStatus('Connected · discovering markets',true);send({active_symbols:'brief'});};
 ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
+ws.onerror=()=>{setStatus('WebSocket connection error');};
+ws.onclose=()=>{setStatus('Disconnected · tap to reconnect');};
 if(m.error){setStatus('API: '+m.error.message);return}console.log('DERIV RESPONSE:',m);
 if(m.msg_type==='active_symbols'){setStatus('Active symbols received: '+(m.active_symbols||[]).length);
  const list=(m.active_symbols||[]); 

@@ -84,9 +84,9 @@ function connect(){
     setStatus('WebSocket connection error');
   };
 
-  ws.onclose=()=>{
-    setStatus('Disconnected · tap reconnect');
-  };
+  ws.onclose=ev=>{
+  setStatus('CLOSED: code '+ev.code+' reason: '+ev.reason);
+};
 
   ws.onmessage=ev=>{
     let m;

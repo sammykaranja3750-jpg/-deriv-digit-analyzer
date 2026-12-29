@@ -96,12 +96,11 @@ if(m.msg_type==='active_symbols'||m.error){
   alert(JSON.stringify(m).slice(0,1500));
 }
 if(m.error){
+  
+      if(m.error){
   setStatus('API: '+m.error.message);
   return;
 }
-      setStatus('API: '+m.error.message);
-      return;
-    }
 if(m.msg_type) setStatus('Received: '+m.msg_type,true);
     if(m.msg_type==='active_symbols'){
       const all=m.active_symbols||[];

@@ -91,7 +91,7 @@ function connect(){
     }catch(e){
       return;
     }
-
+console.log('DERIV RESPONSE:',m);
     if(m.error){
       setStatus('API: '+m.error.message);
       return;

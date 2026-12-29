@@ -67,7 +67,7 @@ ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
 if(m.error){setStatus('API: '+m.error.message);return}console.log('DERIV RESPONSE:',m);
 if(m.msg_type==='active_symbols'){setStatus('Active symbols received: '+(m.active_symbols||[]).length);
  const list=(m.active_symbols||[]); 
-setStatus('Markets received: '+list.length);
+alert('Deriv returned '+list.length+' markets');
   markets=list.map(x=>({
     symbol:x.underlying_symbol,
     name:x.underlying_symbol_name||x.underlying_symbol,

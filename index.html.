@@ -100,7 +100,7 @@ function connect(){
 if(m.msg_type==='active_symbols'||m.error){
   alert(JSON.stringify(m).slice(0,1500));
 }
-if(m.error){
+
   
       if(m.error){
   setStatus('API: '+m.error.message);

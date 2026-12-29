@@ -155,7 +155,7 @@ if(m.msg_type==='active_symbols'){
   markets.sort((a,b)=>a.name.localeCompare(b.name));
 
   if(!markets.length){
-    setStatus('No Volatility symbols returned');
+    setStatus(setStatus('No symbols received. Check Deriv response.'););
     $('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned.</td></tr>';
     return;
   }

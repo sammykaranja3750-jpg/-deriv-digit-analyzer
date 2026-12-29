@@ -109,8 +109,7 @@ if(m.error){
 if(m.msg_type) setStatus('Received: '+m.msg_type,true);
     if(m.msg_type==='active_symbols'){
       const all=m.active_symbols||[];
-setStatus('RAW SYMBOLS: '+JSON.stringify(all.slice(0,3)).slice(0,500),true);
-return;
+$('marketCount').textContent='Raw symbols received: '+all.length;
       const list=all.filter(x=>{
         const label=[
           x.underlying_symbol_name,

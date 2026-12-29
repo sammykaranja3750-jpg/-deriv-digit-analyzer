@@ -94,8 +94,7 @@ alert('Deriv returned '+list.length+' markets');
     };
     $('market').add(new Option(x.name,x.symbol));
   }
-}iif(m.msg_type==='active_symbols'){const list=(m.active_symbols||[]).filter(x=>/volatility/i.test((x.display_name||'')+' '+(x.submarket_display_name||'')) && x.is_trading_suspended!==1);
-mmarkets=list.map(x=>({
+
 symbol:x.underlying_symbol,
 name:x.underlying_symbol_name||x.underlying_symbol,
 pip:x.pip_size
@@ -155,7 +154,7 @@ if(m.msg_type==='active_symbols'){
   markets.sort((a,b)=>a.name.localeCompare(b.name));
 
   if(!markets.length){
-    setStatus(setStatus('No symbols received. Check Deriv response.'););
+    setStatus('No symbols received. Check Deriv response.');
     $('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned.</td></tr>';
     return;
   }

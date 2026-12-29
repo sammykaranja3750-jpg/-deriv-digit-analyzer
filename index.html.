@@ -136,7 +136,7 @@ if(m.msg_type==='active_symbols'){
     $('market').add(new Option(x.name,x.symbol));
   }
 };
-}if(m.msg_type==='active_symbols'){
+
   const list=(m.active_symbols||[]).filter(x=>
     /volatility/i.test(
       (x.underlying_symbol_name||'')+' '+

@@ -99,7 +99,11 @@ if(m.msg_type==='active_symbols'){setStatus('Active symbols received: '+(m.activ
     $('market').add(new Option(x.name,x.symbol));
   }
 }iif(m.msg_type==='active_symbols'){const list=(m.active_symbols||[]).filter(x=>/volatility/i.test((x.display_name||'')+' '+(x.submarket_display_name||'')) && x.is_trading_suspended!==1);
-markets=list.map(x=>({symbol:x.symbol,name:x.display_name||x.symbol}));markets.sort((a,b)=>a.name.localeCompare(b.name));if(!markets.length){setStatus('No Volatility symbols returned');$('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned. Try reconnecting.</td></tr>';return;}
+mmarkets=list.map(x=>({
+symbol:x.underlying_symbol,
+name:x.underlying_symbol_name||x.underlying_symbol,
+pip:x.pip_size
+})).filter(x=>x.symbol);;markets.sort((a,b)=>a.name.localeCompare(b.name));if(!markets.length){setStatus('No Volatility symbols returned');$('markets').innerHTML='<tr><td colspan="7">No active Volatility symbols were returned. Try reconnecting.</td></tr>';return;}
 for(const x of markets){data[x.symbol]={name:x.name,ticks:[],quote:null,pip:precisionFromPip(x.pip),status:'Loading'};$('market').add(new Option(x.name,x.symbol));}
 $('marketCount').textContent=markets.length+' markets found';setStatus('Loading 500 ticks per market',true);
 markets.forEach(x=>send({ticks_history:x.symbol,count:500,end:'latest',style:'ticks'}));

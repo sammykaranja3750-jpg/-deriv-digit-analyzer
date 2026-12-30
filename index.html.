@@ -101,7 +101,11 @@ function connect(){
   }
 
   if(m.msg_type==='active_symbols'){
-    const all=m.active_symbols||[];
+  const all=m.active_symbols||[];
+  setStatus('Symbols received: '+all.length,true);
+  alert(JSON.stringify(m).slice(0,3000));
+  return;
+}
     $('marketCount').textContent='Raw symbols received: '+all.length;
 
     const list=all.filter(x=>{

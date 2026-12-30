@@ -75,9 +75,7 @@ function connect(){
   setStatus('Connecting…');
   ws=new WebSocket(WS_URL);
 
-  ws.onopen=()=>{
-    setStatus('Connected · discovering markets',true);
-    send({active_symbols:'brief'});
+  ws.onopen=()=>{setStatus('Connected · discovering markets',true);send({active_symbols:'full'});};
   };
 
   ws.onerror=()=>{

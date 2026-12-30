@@ -86,155 +86,277 @@ function connect(){
   setStatus('CLOSED: code '+ev.code+' reason: '+ev.reason);
 };
 
-  ws.onmessage=ev=>{
-    let m;
-    try{
-  m=JSON.parse(ev.data);
-  setStatus('MESSAGE RECEIVED: '+ev.data.slice(0,300),true);
-  console.log('DERIV RESPONSE:',m);
-}catch(e){
-  return;
-}
-alert('API RESPONSE: '+JSON.stringify(m).slice(0,1500));
-}
+ ws.onmessage=ev=>{
+  let m;
+  try{
+    m=JSON.parse(ev.data);
+    console.log('DERIV RESPONSE:',m);
+  }catch(e){
+    return;
+  }
 
-  
-      if(m.error){
-  setStatus('API: '+m.error.message);
-  return;
-}
-if(m.msg_type) setStatus('Received: '+m.msg_type,true);
-    alert('Symbols received: '+(m.active_symbols||[]).length);
-      const all=m.active_symbols||[];
-$('marketCount').textContent='Raw symbols received: '+all.length;
-      const list=all.filter(x=>{
-        const label=[
-          x.underlying_symbol_name,
-          x.display_name,
-          x.market_display_name,
-          x.submarket_display_name,
-          x.submarket,
-          x.subgroup,
-          x.symbol,
-          x.underlying_symbol
-        ].filter(Boolean).join(' ');
+  if(m.error){
+    setStatus('API: '+m.error.message);
+    return;
+  }
 
-        return /volatility/i.test(label) &&
-          x.is_trading_suspended!==1;
-      });
+  if(m.msg_type==='active_symbols'){
+    const all=m.active_symbols||[];
+    $('marketCount').textContent='Raw symbols received: '+all.length;
 
-      markets=list.map(x=>({
-        symbol:x.underlying_symbol||x.symbol,
-        name:x.underlying_symbol_name||
-             x.display_name||
-             x.underlying_symbol||
-             x.symbol,
-        pip:x.pip_size??x.pip
-      })).filter(x=>x.symbol);
+    const list=all.filter(x=>{
+      const label=[
+        x.underlying_symbol_name,
+        x.display_name,
+        x.market_display_name,
+        x.submarket_display_name,
+        x.submarket,
+        x.subgroup,
+        x.symbol,
+        x.underlying_symbol
+      ].filter(Boolean).join(' ');
 
-      markets.sort((a,b)=>a.name.localeCompare(b.name));
+      return /volatility/i.test(label) &&
+        x.is_trading_suspended!==1;
+    });
 
-      if(!markets.length){
-        setStatus('No Volatility symbols found. Total received: '+all.length);
-        $('marketCount').textContent=all.length+' symbols received';
-        $('markets').innerHTML=
-          '<tr><td colspan="7">No Volatility markets matched.</td></tr>';
-        return;
-      }
+    markets=list.map(x=>({
+      symbol:x.underlying_symbol||x.symbol,
+      name:x.underlying_symbol_name||
+           x.display_name||
+           x.underlying_symbol||
+           x.symbol,
+      pip:x.pip_size??x.pip
+    })).filter(x=>x.symbol);
 
-      for(const x of markets){
-        data[x.symbol]={
-          name:x.name,
-          ticks:[],
-          quote:null,
-          pip:precisionFromPip(x.pip),
-          status:'Loading'
-        };
+    markets.sort((a,b)=>a.name.localeCompare(b.name));
 
-        $('market').add(new Option(x.name,x.symbol));
-      }
-
-      $('marketCount').textContent=markets.length+' markets found';
-      setStatus('Loading 500 ticks per market',true);
-
-      markets.forEach(x=>{
-        send({
-          ticks_history:x.symbol,
-          count:500,
-          end:'latest',
-          style:'ticks'
-        });
-      });
-
+    if(!markets.length){
+      setStatus('No Volatility markets. Raw symbols: '+all.length);
+      $('markets').innerHTML=
+        '<tr><td colspan="7">No matching markets.</td></tr>';
       return;
     }
 
-    if(m.msg_type==='history'&&m.history){
-      const sym=m.echo_req?.ticks_history;
-      if(!sym)return;
+    $('market').innerHTML='<option value="ALL">All markets</option>';
 
-      const d=data[sym];
-      if(!d)return;
+    for(const x of markets){
+      data[x.symbol]={
+        name:x.name,
+        ticks:[],
+        quote:null,
+        pip:precisionFromPip(x.pip),
+        status:'Loading'
+      };
 
-      const prices=m.history.prices||[];
-      const times=m.history.times||[];
-
-      d.ticks=prices.map((p,i)=>({
-        price:String(p),
-        epoch:times[i]
-      })).slice(-500);
-
-      if(d.ticks.length){
-        d.quote=d.ticks.at(-1).price;
-        d.lastDigit=extractDigit(d.quote,d.pip);
-      }
-
-      d.status='Live';
-      render();
-
-      if(!liveSubs.has(sym)){
-        liveSubs.add(sym);
-        send({ticks:sym,subscribe:1});
-      }
+      $('market').add(new Option(x.name,x.symbol));
     }
 
-    if(m.msg_type==='tick'&&m.tick){
-      const t=m.tick;
-      const sym=t.symbol;
-      if(!sym||!data[sym])return;
+    $('marketCount').textContent=markets.length+' markets found';
+    setStatus('Loading 500 ticks per market',true);
 
-      const d=data[sym];
-
-      d.pip=Number.isInteger(t.pip_size)?
-        t.pip_size:d.pip;
-
-      d.quote=Number(t.quote).toFixed(d.pip);
-
-      d.ticks.push({
-        price:d.quote,
-        epoch:t.epoch
+    markets.forEach(x=>{
+      send({
+        ticks_history:x.symbol,
+        count:500,
+        end:'latest',
+        style:'ticks'
       });
+    });
 
-      d.ticks=d.ticks.slice(-500);
+    return;
+  }
+
+  if(m.msg_type==='history'&&m.history){
+    const sym=m.echo_req?.ticks_history;
+    if(!sym||!data[sym])return;
+
+    const d=data[sym];
+    const prices=m.history.prices||[];
+    const times=m.history.times||[];
+
+    d.ticks=prices.map((p,i)=>({
+      price:String(p),
+      epoch:times[i]
+    })).slice(-500);
+
+    if(d.ticks.length){
+      d.quote=d.ticks.at(-1).price;
       d.lastDigit=extractDigit(d.quote,d.pip);
-      d.status='Live';
-
-      render();
     }
-  };
-}
 
-function precisionFromPip(pip){if(pip===undefined||pip===null)return 2;const n=String(pip);return n.includes('.')?Math.min(10,n.split('.')[1].length):2;}
-function extractDigit(price,pip){const s=Number(price).toFixed(Number.isInteger(pip)?pip:2);const digits=s.replace(/\D/g,'');return Number(digits.slice(-1));}
-function stats(d){const ticks=(d?.ticks||[]).slice(-Number($('window').value));const counts=Array(10).fill(0);let even=0,odd=0;for(const t of ticks){const dig=extractDigit(t.price,d.pip);counts[dig]++;dig%2===0?even++:odd++;}const n=ticks.length;return {ticks,counts,n,even,odd,last:n?extractDigit(ticks.at(-1).price,d.pip):null,hot:n?counts.indexOf(Math.max(...counts)):null,pct:x=>n?100*x/n:0};}
-function render(){const d=data[selected],s=stats(d);$('selectedName').textContent=selected==='ALL'?'All markets':(d?.name||selected);$('quote').textContent=d?.quote??'—';$('lastdigit').textContent=s.last??'—';$('tickcount').textContent=s.n;$('hotdigit').textContent=s.hot??'—';
-$('digits').innerHTML=s.n? s.counts.map((v,i)=>`<div class="digit"><strong>${i}</strong><span>${s.pct(v).toFixed(1)}%</span><div class="bar"><i style="width:${s.pct(v)}%"></i></div><small>${v} ticks</small></div>`).join(''):'<div class="muted">Waiting for historical data…</div>';
-const md=Number($('matchDigit').value),bar=Number($('barrier').value);$('matches').textContent=s.n?s.counts[md]+' / '+s.n:'—';$('differs').textContent=s.n?(s.n-s.counts[md])+' / '+s.n:'—';$('evenodd').textContent=s.n?`${s.pct(s.even).toFixed(1)}% / ${s.pct(s.odd).toFixed(1)}%`:'—';$('overunder').textContent=s.n?`Barrier ${bar}`:'—';
-$('matchPct').textContent=s.n?s.pct(s.counts[md]).toFixed(2)+'%':'—';$('differPct').textContent=s.n?s.pct(s.n-s.counts[md]).toFixed(2)+'%':'—';const over=s.counts.slice(bar+1).reduce((a,b)=>a+b,0),under=s.counts.slice(0,bar).reduce((a,b)=>a+b,0);$('overPct').textContent=s.n?s.pct(over).toFixed(2)+'%':'—';$('underPct').textContent=s.n?s.pct(under).toFixed(2)+'%':'—';
-$('markets').innerHTML=markets.map(x=>{const z=stats(data[x.symbol]);return `<tr><td>${esc(x.name)}</td><td>${z.last??'—'}</td><td>${z.hot??'—'}</td><td>${z.n?z.pct(z.even).toFixed(1)+'%':'—'}</td><td>${z.n?z.pct(z.odd).toFixed(1)+'%':'—'}</td><td>${z.n}</td><td class="${data[x.symbol]?.status==='Live'?'green':'gold'}">${data[x.symbol]?.status||'Waiting'}</td></tr>`}).join('')||'<tr><td colspan="7">Waiting for symbols…</td></tr>';
-const ready=markets.filter(x=>data[x.symbol]?.ticks?.length).length;if(markets.length&&ready===markets.length)setStatus('Live · '+ready+' markets',true);else if(ready)setStatus('Live · '+ready+'/'+markets.length+' markets',true);
-}
-function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('market').onchange=()=>{selected=$('market').value;render()};$('window').onchange=render;$('matchDigit').onchange=render;$('barrier').onchange=render;$('reconnect').onclick=connect;
-connect();
+    d.status='Live';
+    render();
+
+    if(!liveSubs.has(sym)){
+      liveSubs.add(sym);
+      send({ticks:sym,subscribe:1});
+    }
+    return;
+  }
+
+  if(m.msg_type==='tick'&&m.tick){
+    const t=m.tick;
+    const sym=t.symbol;
+    if(!sym||!data[sym])return;
+
+    const d=data[sym];
+    d.pip=Number.isInteger(t.pip_size)?t.pip_size:d.pip;
+    d.quote=Number(t.quote).toFixed(d.pip);
+
+    d.ticks.push({
+      price:d.quote,
+      epoch:t.epoch
+    });
+
+    d.ticks=d.ticks.slice(-500);
+    d.lastDigit=extractDigit(d.quote,d.pip);
+    d.status='Live';
+    render();
+  }
+};
+
+ws.onerror=()=>{
+  setStatus('WebSocket connection error');
+};
+
+ws.onclose=()=>{
+  setStatus('Disconnected · tap reconnect');
+}; ws.onmessage=ev=>{
+  let m;
+  try{
+    m=JSON.parse(ev.data);
+    console.log('DERIV RESPONSE:',m);
+  }catch(e){
+    return;
+  }
+
+  if(m.error){
+    setStatus('API: '+m.error.message);
+    return;
+  }
+
+  if(m.msg_type==='active_symbols'){
+    const all=m.active_symbols||[];
+    $('marketCount').textContent='Raw symbols received: '+all.length;
+
+    const list=all.filter(x=>{
+      const label=[
+        x.underlying_symbol_name,
+        x.display_name,
+        x.market_display_name,
+        x.submarket_display_name,
+        x.submarket,
+        x.subgroup,
+        x.symbol,
+        x.underlying_symbol
+      ].filter(Boolean).join(' ');
+
+      return /volatility/i.test(label) &&
+        x.is_trading_suspended!==1;
+    });
+
+    markets=list.map(x=>({
+      symbol:x.underlying_symbol||x.symbol,
+      name:x.underlying_symbol_name||
+           x.display_name||
+           x.underlying_symbol||
+           x.symbol,
+      pip:x.pip_size??x.pip
+    })).filter(x=>x.symbol);
+
+    markets.sort((a,b)=>a.name.localeCompare(b.name));
+
+    if(!markets.length){
+      setStatus('No Volatility markets. Raw symbols: '+all.length);
+      $('markets').innerHTML=
+        '<tr><td colspan="7">No matching markets.</td></tr>';
+      return;
+    }
+
+    $('market').innerHTML='<option value="ALL">All markets</option>';
+
+    for(const x of markets){
+      data[x.symbol]={
+        name:x.name,
+        ticks:[],
+        quote:null,
+        pip:precisionFromPip(x.pip),
+        status:'Loading'
+      };
+
+      $('market').add(new Option(x.name,x.symbol));
+    }
+
+    $('marketCount').textContent=markets.length+' markets found';
+    setStatus('Loading 500 ticks per market',true);
+
+    markets.forEach(x=>{
+      send({
+        ticks_history:x.symbol,
+        count:500,
+        end:'latest',
+        style:'ticks'
+      });
+    });
+
+    return;
+  }
+
+  if(m.msg_type==='history'&&m.history){
+    const sym=m.echo_req?.ticks_history;
+    if(!sym||!data[sym])return;
+
+    const d=data[sym];
+    const prices=m.history.prices||[];
+    const times=m.history.times||[];
+
+    d.ticks=prices.map((p,i)=>({
+      price:String(p),
+      epoch:times[i]
+    })).slice(-500);
+
+    if(d.ticks.length){
+      d.quote=d.ticks.at(-1).price;
+      d.lastDigit=extractDigit(d.quote,d.pip);
+    }
+
+    d.status='Live';
+    render();
+
+    if(!liveSubs.has(sym)){
+      liveSubs.add(sym);
+      send({ticks:sym,subscribe:1});
+    }
+    return;
+  }
+
+  if(m.msg_type==='tick'&&m.tick){
+    const t=m.tick;
+    const sym=t.symbol;
+    if(!sym||!data[sym])return;
+
+    const d=data[sym];
+    d.pip=Number.isInteger(t.pip_size)?t.pip_size:d.pip;
+    d.quote=Number(t.quote).toFixed(d.pip);
+
+    d.ticks.push({
+      price:d.quote,
+      epoch:t.epoch
+    });
+
+    d.ticks=d.ticks.slice(-500);
+    d.lastDigit=extractDigit(d.quote,d.pip);
+    d.status='Live';
+    render();
+  }
+};
+
+ws.onerror=()=>{
+  setStatus('WebSocket connection error');
+};
+
+ws.onclose=()=>{
+  setStatus('Disconnected · tap reconnect');
+};();
 </script></body></html>

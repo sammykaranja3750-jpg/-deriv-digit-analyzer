@@ -95,8 +95,7 @@ function connect(){
 }catch(e){
   return;
 }
-if(m.msg_type==='active_symbols'||m.error){
-  alert(JSON.stringify(m).slice(0,1500));
+alert('API RESPONSE: '+JSON.stringify(m).slice(0,1500));
 }
 
   

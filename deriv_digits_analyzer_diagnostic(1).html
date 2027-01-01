@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <script>
 (() => {
  const $ = id => document.getElementById(id);
- const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
+ const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=
  let ws=null, symbols=[], selected='', history=[], live=true, pipSize=2, requestId=0, pendingHistory=false;
  const send = data => { if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,req_id:++requestId})); };
  const status = (msg,ok=false) => { $('status').textContent=msg; $('status').className='status '+(ok?'online':'offline'); };
@@ -85,7 +85,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
      if(!opened && ws && ws.readyState!==WebSocket.OPEN)
        status('Connection timed out. Check network or try another connection.');
    },12000);
-   ws.onopen=()=>{
+   const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=YOUR_APP_ID';
      opened=true;clearTimeout(connectTimer);
      status('Connected · loading markets',true);
      send({active_symbols:'full',product_type:'basic'});

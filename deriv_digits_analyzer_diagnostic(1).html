@@ -62,8 +62,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 (() => {
  const $ = id => document.getElementById(id);
  const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=35oZBlMAibzFVZWl84dL0
- let ws=null, symbols=[], selected='', history=[], live=true, pipSize=2, requestId=0, pendingHistory=false;
- const send = data => { if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,req_id:++requestId})); };
+ let wsfunction send(data)=null, symbols=[], selected='', history=[], live=true, pipSize=2, requestId=0, pendingHistory=false;
+ const send = data => {
+  if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,req_id:++requestId})); };
  const status = (msg,ok=false) => { $('status').textContent=msg; $('status').className='status '+(ok?'online':'offline'); };
  function precisionFromPip(pip){
    if(pip===undefined||pip===null)return 2;

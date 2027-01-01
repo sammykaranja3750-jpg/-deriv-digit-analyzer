@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deriv Digits Analyzer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#263650;--muted:#9aabc3;--text:#edf4ff;--accent:#55c7ff;--green:#36d399;--red:#ff6b7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,Segoe UI,sans-serif}
+main{max-width:1100px;margin:auto;padding:18px}.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:24px;margin:0}.sub{color:var(--muted);margin:5px 0 18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:grid;gap:6px;color:var(--muted);font-size:13px}
+select,button{background:#1a2a43;color:var(--text);border:1px solid #38506e;border-radius:9px;padding:10px 12px;font:inherit}
+button{cursor:pointer}button.primary{background:#087eb2;border-color:#159bd4}button:disabled{opacity:.5;cursor:not-allowed}
+.status{font-size:13px;color:var(--muted)}.online{color:var(--green)}.offline{color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{background:#0e1828;border:1px solid var(--line);border-radius:10px;padding:12px}.stat small{display:block;color:var(--muted);margin-bottom:6px}.stat strong{font-size:21px}
+.bars{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;align-items:end;height:190px;margin-top:15px}
+.barwrap{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;min-width:0}
+.bar{width:100%;max-width:55px;background:linear-gradient(180deg,#52c8ff,#087eb2);border-radius:7px 7px 2px 2px;min-height:2px}
+.barwrap b{font-size:13px}.barwrap small{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.note{color:var(--muted);font-size:12px;line-height:1.5}.warn{color:#ffd27a}
+@media(max-width:650px){main{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bars{gap:3px;height:160px}.barwrap small{font-size:10px}.stat strong{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><h1>Deriv Digits Analyzer</h1><div class="sub">Live tick analysis · last-digit distribution · analysis only</div></div><div id="status" class="status offline">Disconnected</div></div>
+ <section class="panel">
+  <div class="controls">
+   <label>Volatility market<select id="market"><option value="">Connect to load markets</option></select></label>
+   <label>History window<select id="window"><option>100</option><option selected>500</option><option>1000</option></select></label>
+   <button id="connect" class="primary">Connect / Refresh</button>
+   <button id="pause" disabled>Pause live ticks</button>
+  </div>
+  <p class="note">Connects to Deriv's public market-data WebSocket. No account token is requested and no trades are placed.</p>
+ </section>
+ <section class="grid">
+  <div class="stat"><small>Selected market</small><strong id="selected">—</strong></div>
+  <div class="stat"><small>Latest quote</small><strong id="quote">—</strong></div>
+  <div class="stat"><small>Last digit</small><strong id="digit">—</strong></div>
+  <div class="stat"><small>Ticks analysed</small><strong id="count">0</strong></div>
+ </section>
+ <section class="panel">
+  <div class="top"><h2 style="font-size:17px;margin:0">Digit frequency (0–9)</h2><span id="most" class="status">Most frequent: —</span></div>
+  <div id="bars" class="bars"></div>
+  <div id="frequencies" class="note"></div>
+ </section>
+ <section class="panel">
+  <h2 style="font-size:17px;margin:0 0 10px">Digit contract statistics</h2>
+  <table><thead><tr><th>Digit</th><th>Occurrences</th><th>Frequency</th><th>Recent streak</th></tr></thead><tbody id="stats"></tbody></table>
+  <p class="note">Frequency describes the selected historical sample only. It does not predict the next tick or improve the odds of a digit contract.</p>
+ </section>
+ <section class="panel">
+  <h2 style="font-size:17px;margin:0 0 8px">Recent ticks</h2>
+  <div style="overflow:auto"><table><thead><tr><th>Time</th><th>Quote</th><th>Last digit</th></tr></thead><tbody id="recent"></tbody></table></div>
+ </section>
+ <p class="note warn">For educational analysis only. Digit outcomes are uncertain; past frequencies and streaks are not reliable signals. Do not use this display as a guarantee or automatic trading instruction.</p>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=1089';
+ let ws=null, symbols=[], selected='', history=[], live=true, pipSize=2, requestId=0, pendingHistory=false;
+ const send = data => { if(ws && ws.readyState===WebSocket.OPEN) ws.send(JSON.stringify({...data,req_id:++requestId})); };
+ const status = (msg,ok=false) => { $('status').textContent=msg; $('status').className='status '+(ok?'online':'offline'); };
+ function precisionFromPip(pip){
+   if(pip===undefined||pip===null)return 2;
+   const s=String(pip);
+   if(s.includes('.')) return Math.min(10,s.split('.')[1].length);
+   return 2;
+ }
+ function digitFromQuote(q){
+   const fixed=Number(q).toFixed(pipSize);
+   const clean=fixed.replace('.','');
+   return Number(clean.slice(-1));
+ }
+ function connect(){
+   if(ws){try{ws.close()}catch(e){}}
+   history=[];render(); status('Connecting…');
+   ws=new WebSocket(WS_URL);
+   let opened=false;
+   const connectTimer=setTimeout(()=>{
+     if(!opened && ws && ws.readyState!==WebSocket.OPEN)
+       status('Connection timed out. Check network or try another connection.');
+   },12000);
+   ws.onopen=()=>{
+     opened=true;clearTimeout(connectTimer);
+     status('Connected · loading markets',true);
+     send({active_symbols:'full',product_type:'basic'});
+   };
+   ws.onerror=()=>status('WebSocket error · connection blocked or network issue');
+   ws.onclose=(ev)=>{
+     clearTimeout(connectTimer);
+     status('Disconnected · close code '+ev.code+(ev.reason?' · '+ev.reason:''));
+   };
+   ws.onmessage=ev=>{
+     let m;try{m=JSON.parse(ev.data)}catch(e){return}
+     if(m.error){status('Deriv API error: '+m.error.message);return}
+     if(m.msg_type==='active_symbols' && Array.isArray(m.active_symbols)){
+       symbols=m.active_symbols.filter(x=>/volatility/i.test((x.display_name||'')+' '+(x.symbol||'')) && x.is_trading_suspended!==1);
+       symbols.sort((a,b)=>(a.display_name||a.symbol).localeCompare(b.display_name||b.symbol));
+       const sel=$('market');sel.innerHTML='';
+       symbols.forEach(x=>{const o=document.createElement('option');o.value=x.symbol;o.textContent=x.display_name||x.symbol;sel.appendChild(o)});
+       if(!symbols.length){sel.innerHTML='<option value="">No Volatility markets returned</option>';status('No Volatility markets found');return}
+       if(!selected || !symbols.some(x=>x.symbol===selected)) selected=symbols[0].symbol;
+       sel.value=selected;loadMarket();status(symbols.length+' markets found',true);
+     }
+     if(m.msg_type==='history' && m.history && m.echo_req && m.echo_req.ticks_history===selected){
+       const prices=m.history.prices||[], times=m.history.times||[];
+       history=prices.map((q,i)=>({quote:Number(q),time:times[i]||0,digit:digitFromQuote(q)})).slice(-Number($('window').value));
+       pendingHistory=false;render();send({ticks: selected,subscribe:1});
+       status('Live · '+history.length+' historical ticks',true);
+     }
+     if(m.msg_type==='tick' && m.tick && m.tick.symbol===selected && live){
+       const q=Number(m.tick.quote), d=digitFromQuote(q);
+       history.push({quote:q,time:m.tick.epoch||Math.floor(Date.now()/1000),digit:d});
+       const max=Math.max(100,Number($('window').value));if(history.length>max)history=history.slice(-max);
+       render();
+     }
+   };
+ }
+ function loadMarket(){
+   if(!ws||ws.readyState!==WebSocket.OPEN||!selected)return;
+   const item=symbols.find(x=>x.symbol===selected);
+   pipSize=precisionFromPip(item&&item.pip);
+   history=[];pendingHistory=true;render();
+   send({ticks_history:selected,count:Number($('window').value),end:'latest',style:'ticks'});
+ }
+ function streakFor(d){
+   if(!history.length)return 0;
+   let n=0;for(let i=history.length-1;i>=0&&history[i].digit===d;i--)n++;
+   return n;
+ }
+ function render(){
+   $('selected').textContent=selected||'—';
+   $('count').textContent=history.length;
+   const last=history[history.length-1];
+   $('quote').textContent=last?last.quote.toFixed(pipSize):'—';
+   $('digit').textContent=last?last.digit:'—';
+   const counts=Array(10).fill(0);history.forEach(x=>counts[x.digit]++);
+   const total=history.length, max=Math.max(1,...counts), highest=Math.max(...counts);
+   const most=counts.map((v,i)=>({v,i})).filter(x=>x.v===highest);
+   $('most').textContent=total?'Most frequent: '+most.map(x=>x.i).join(', ')+' ('+(highest/total*100).toFixed(1)+'%)':'Most frequent: —';
+   $('bars').innerHTML='';
+   counts.forEach((v,i)=>{
+     const wrap=document.createElement('div');wrap.className='barwrap';
+     const pct=total?v/total*100:0;
+     const bar=document.createElement('div');bar.className='bar';bar.style.height=(v/max*125)+'px';bar.title=v+' ticks';
+     const label=document.createElement('b');label.textContent=i;
+     const small=document.createElement('small');small.textContent=pct.toFixed(1)+'%';
+     wrap.append(bar,label,small);$('bars').appendChild(wrap);
+   });
+   $('frequencies').textContent=total?counts.map((v,i)=>i+': '+v+' ('+(v/total*100).toFixed(1)+'%)').join('  ·  '):'Waiting for historical data…';
+   $('stats').innerHTML='';
+   counts.forEach((v,i)=>{
+     const tr=document.createElement('tr');
+     [i,v,total?(v/total*100).toFixed(2)+'%':'—',streakFor(i)].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td)});
+     $('stats').appendChild(tr);
+   });
+   $('recent').innerHTML='';
+   history.slice(-20).reverse().forEach(x=>{
+     const tr=document.createElement('tr');
+     [x.time?new Date(x.time*1000).toLocaleTimeString():'—',x.quote.toFixed(pipSize),x.digit].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td)});
+     $('recent').appendChild(tr);
+   });
+ }
+ $('connect').addEventListener('click',connect);
+ $('market').addEventListener('change',e=>{selected=e.target.value;loadMarket()});
+ $('window').addEventListener('change',()=>loadMarket());
+ $('pause').addEventListener('click',()=>{
+   live=!live;$('pause').textContent=live?'Pause live ticks':'Resume live ticks';
+   if(live && ws&&ws.readyState===WebSocket.OPEN)loadMarket();
+ });
+ connect();
+})();
+</script>
+</body>
+</html>

@@ -85,7 +85,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
      if(!opened && ws && ws.readyState!==WebSocket.OPEN)
        status('Connection timed out. Check network or try another connection.');
    },12000);
-   const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=YOUR_APP_ID';
+   const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=35oZBlMAibzFVZWl84dL0
      opened=true;clearTimeout(connectTimer);
      status('Connected · loading markets',true);
      send({active_symbols:'full',product_type:'basic'});

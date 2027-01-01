@@ -78,24 +78,44 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
    return Number(clean.slice(-1));
  }
  function connect(){
-   if(ws){try{ws.close()}catch(e){}}
-   history=[];render(); status('Connecting…');
-   ws=new WebSocket(WS_URL);
-   let opened=false;
-   const connectTimer=setTimeout(()=>{
-     if(!opened && ws && ws.readyState!==WebSocket.OPEN)
-       status('Connection timed out. Check network or try another connection.');
-   },12000);
-   const WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=35oZBlMAibzFVZWl84dL0
-     opened=true;clearTimeout(connectTimer);
-     status('Connected · loading markets',true);
-     send({active_symbols:'full',product_type:'basic'});
-   };
-   ws.onerror=()=>status('WebSocket error · connection blocked or network issue');
-   ws.onclose=(ev)=>{
-     clearTimeout(connectTimer);
-     status('Disconnected · close code '+ev.code+(ev.reason?' · '+ev.reason:''));
-   };
+  if(ws){
+    try{ws.close()}catch(e){}
+  }
+
+  history=[];
+  render();
+  status('Connecting…');
+
+  ws=new WebSocket(WS_URL);
+
+  let opened=false;
+
+  const connectTimer=setTimeout(()=>{
+    if(!opened && ws && ws.readyState!==WebSocket.OPEN){
+      status('Connection timed out. Check network.');
+    }
+  },12000);
+
+  ws.onopen=()=>{
+    opened=true;
+    clearTimeout(connectTimer);
+    status('Connected · loading markets',true);
+
+    send({
+      active_symbols:'full',
+      product_type:'basic'
+    });
+  };
+
+  ws.onerror=()=>{
+    status('WebSocket error · connection blocked or network issue');
+  };
+
+  ws.onclose=(ev)=>{
+    clearTimeout(connectTimer);
+    status('Disconnected · close code '+ev.code+
+      (ev.reason?' · '+ev.reason:''));
+  };
    ws.onmessage=ev=>{
      let m;try{m=JSON.parse(ev.data)}catch(e){return}
      if(m.error){status('Deriv API error: '+m.error.message);return}
